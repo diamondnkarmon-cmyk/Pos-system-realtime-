@@ -1,0 +1,3145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trackhub POS | Complete Point of Sale</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/dexie@3.2.4/dist/dexie.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary: #4361ee;
+            --secondary: #3f37c9;
+            --success: #4cc9f0;
+            --danger: #f72585;
+            --warning: #f8961e;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --gray: #6c757d;
+            --border: #dee2e6;
+            --owner: #9c27b0;
+            --manager: #ff9800;
+            --cashier: #4caf50;
+        }
+
+        body {
+            background-color: #f5f7fb;
+            color: var(--dark);
+            line-height: 1.6;
+        }
+
+        .login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+
+        .login-box {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .login-title {
+            text-align: center;
+            margin-bottom: 30px;
+            color: var(--primary);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .login-btn:hover {
+            background: var(--secondary);
+        }
+
+        .error-message {
+            color: var(--danger);
+            text-align: center;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .role-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-left: 8px;
+        }
+
+        .role-owner {
+            background-color: var(--owner);
+            color: white;
+        }
+
+        .role-manager {
+            background-color: var(--manager);
+            color: white;
+        }
+
+        .role-cashier {
+            background-color: var(--cashier);
+            color: white;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            grid-template-rows: 70px 1fr;
+            grid-template-areas: 
+                "sidebar header"
+                "sidebar main";
+            height: 100vh;
+            display: none;
+        }
+
+        /* Header Styles */
+        header {
+            grid-area: header;
+            background: white;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 30px;
+            z-index: 100;
+        }
+
+        .header-left h1 {
+            font-size: 1.5rem;
+            color: var(--primary);
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .logout-btn {
+            background: var(--danger);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.8rem;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: var(--success);
+            color: white;
+        }
+
+        .connection-status.offline {
+            background: var(--warning);
+        }
+
+        /* Sidebar Styles */
+        .sidebar {
+            grid-area: sidebar;
+            background: var(--primary);
+            color: white;
+            padding: 20px 0;
+            overflow-y: auto;
+        }
+
+        .logo {
+            text-align: center;
+            padding: 0 20px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .logo h2 {
+            font-size: 1.5rem;
+        }
+
+        .logo span {
+            color: var(--success);
+        }
+
+        .nav-links {
+            list-style: none;
+        }
+
+        .nav-links li {
+            padding: 12px 20px;
+            transition: all 0.3s ease;
+        }
+
+        .nav-links li.active {
+            background: rgba(255, 255, 255, 0.1);
+            border-left: 4px solid var(--success);
+        }
+
+        .nav-links li:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-links .restricted {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Main Content Styles */
+        main {
+            grid-area: main;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        .dashboard-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            color: var(--gray);
+            font-weight: 500;
+        }
+
+        .card-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .card-icon.sales {
+            background: var(--primary);
+        }
+
+        .card-icon.products {
+            background: var(--success);
+        }
+
+        .card-icon.customers {
+            background: var(--warning);
+        }
+
+        .card-icon.revenue {
+            background: var(--danger);
+        }
+
+        .card-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .card-change {
+            font-size: 0.8rem;
+            color: var(--success);
+        }
+
+        .card-change.negative {
+            color: var(--danger);
+        }
+
+        .pos-container {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+        }
+
+        .products-section {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .search-box {
+            display: flex;
+            background: var(--light);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .search-box input {
+            border: none;
+            background: transparent;
+            padding: 10px 15px;
+            width: 250px;
+            outline: none;
+        }
+
+        .search-box button {
+            border: none;
+            background: var(--primary);
+            color: white;
+            padding: 10px 15px;
+            cursor: pointer;
+        }
+
+        .barcode-scanner {
+            margin-bottom: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .barcode-input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+        }
+
+        .scan-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .category-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+        }
+
+        .category-tab {
+            padding: 8px 15px;
+            background: var(--light);
+            border-radius: 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .category-tab.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .product-card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .product-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .product-card.low-stock {
+            border-color: var(--warning);
+        }
+
+        .product-card.out-of-stock {
+            border-color: var(--danger);
+            opacity: 0.7;
+        }
+
+        .stock-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        .stock-low {
+            background: var(--warning);
+            color: white;
+        }
+
+        .stock-out {
+            background: var(--danger);
+            color: white;
+        }
+
+        .product-image {
+            width: 80px;
+            height: 80px;
+            background: var(--light);
+            border-radius: 8px;
+            margin: 0 auto 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--gray);
+            font-size: 1.5rem;
+            overflow: hidden;
+        }
+
+        .product-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .product-name {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .product-price {
+            color: var(--primary);
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .add-to-cart {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 15px;
+            cursor: pointer;
+            width: 100%;
+            transition: background 0.3s ease;
+        }
+
+        .add-to-cart:hover {
+            background: var(--secondary);
+        }
+
+        .add-to-cart:disabled {
+            background: var(--gray);
+            cursor: not-allowed;
+        }
+
+        .cart-section {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cart-items {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            max-height: 350px;
+        }
+
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .item-info {
+            flex: 1;
+        }
+
+        .item-name {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .item-price {
+            color: var(--gray);
+            font-size: 0.9rem;
+        }
+
+        .item-quantity {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .quantity-btn {
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .quantity {
+            font-weight: 600;
+        }
+
+        .item-total {
+            font-weight: 700;
+            min-width: 70px;
+            text-align: right;
+        }
+
+        .remove-item {
+            color: var(--danger);
+            cursor: pointer;
+            margin-left: 10px;
+        }
+
+        .discount-section {
+            margin: 15px 0;
+            padding: 15px;
+            background: var(--light);
+            border-radius: 8px;
+        }
+
+        .discount-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .discount-input input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+        }
+
+        .apply-discount {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .cart-summary {
+            border-top: 1px solid var(--border);
+            padding-top: 20px;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .summary-total {
+            font-weight: 700;
+            font-size: 1.2rem;
+            border-top: 1px solid var(--border);
+            padding-top: 10px;
+            margin-top: 10px;
+        }
+
+        .payment-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .payment-btn {
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .payment-btn.primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .payment-btn.primary:hover {
+            background: var(--secondary);
+        }
+
+        .payment-btn.secondary {
+            background: var(--light);
+            color: var(--dark);
+        }
+
+        .payment-btn.secondary:hover {
+            background: var(--border);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .payment-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .payment-option {
+            padding: 15px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .payment-option.selected {
+            border-color: var(--primary);
+            background: rgba(67, 97, 238, 0.1);
+        }
+
+        .payment-option i {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: var(--primary);
+        }
+
+        .receipt {
+            background: white;
+            color: black;
+            padding: 20px;
+            border: 1px dashed var(--border);
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            margin-bottom: 20px;
+        }
+
+        .receipt-header {
+            text-align: center;
+            margin-bottom: 15px;
+            border-bottom: 1px dashed var(--border);
+            padding-bottom: 10px;
+        }
+
+        .receipt-items {
+            margin-bottom: 15px;
+        }
+
+        .receipt-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        .receipt-total {
+            border-top: 1px dashed var(--border);
+            padding-top: 10px;
+            font-weight: bold;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .data-table th, .data-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .data-table th {
+            background-color: var(--light);
+            font-weight: 600;
+        }
+
+        .data-table tr:hover {
+            background-color: rgba(0, 0, 0, 0.02);
+        }
+
+        .btn {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        /* Settings Styles */
+        .settings-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .settings-section {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .settings-section h3 {
+            margin-bottom: 15px;
+            color: var(--primary);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+
+        .settings-group {
+            margin-bottom: 20px;
+        }
+
+        .settings-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .settings-group input, .settings-group select, .settings-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+
+        .settings-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .image-upload {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .image-preview {
+            width: 120px;
+            height: 120px;
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .image-preview img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .upload-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        /* Print Styles */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #receiptContent, #receiptContent * {
+                visibility: visible;
+            }
+            #receiptContent {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                box-shadow: none;
+                border: none;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+
+        /* Responsive Styles */
+        @media (max-width: 992px) {
+            .pos-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .container {
+                grid-template-columns: 70px 1fr;
+            }
+            
+            .logo h2, .nav-links span {
+                display: none;
+            }
+            
+            .logo {
+                padding: 0 10px 20px;
+            }
+            
+            .nav-links li {
+                padding: 15px 20px;
+                text-align: center;
+            }
+            
+            .nav-links a {
+                justify-content: center;
+            }
+            
+            .settings-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 576px) {
+            .dashboard-cards {
+                grid-template-columns: 1fr;
+            }
+            
+            .header-right .user-info span {
+                display: none;
+            }
+            
+            .search-box input {
+                width: 150px;
+            }
+            
+            .payment-options {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div class="login-container" id="loginScreen">
+        <div class="login-box">
+            <h2 class="login-title">Trackhub POS Login</h2>
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" placeholder="Enter your username">
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Enter your password">
+            </div>
+            <button class="login-btn" id="loginBtn">Login</button>
+            <div class="error-message" id="errorMessage">Invalid username or password</div>
+            
+            <div style="margin-top: 20px; font-size: 0.9rem; color: var(--gray); text-align: center;">
+                <p>Demo credentials:</p>
+                <p><strong>Owner:</strong> karmon / diamondkarmon</p>
+                <p><strong>Manager:</strong> manager / password123</p>
+                <p><strong>Cashier:</strong> cashier / password123</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- POS System -->
+    <div class="container" id="posSystem">
+        <!-- Header -->
+        <header>
+            <div class="header-left">
+                <h1>Trackhub POS <span id="connectionStatus" class="connection-status">Online</span></h1>
+            </div>
+            <div class="header-right">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">K</div>
+                    <span id="userName">Karmon</span>
+                    <span id="userRole" class="role-badge role-owner">Owner</span>
+                </div>
+                <button class="logout-btn" id="logoutBtn">Logout</button>
+            </div>
+        </header>
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <h2>Trackhub<span>POS</span></h2>
+            </div>
+            <ul class="nav-links">
+                <li class="active" data-page="dashboard">
+                    <a href="#">
+                        <i class="fas fa-home"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li data-page="pos">
+                    <a href="#">
+                        <i class="fas fa-cash-register"></i>
+                        <span>Point of Sale</span>
+                    </a>
+                </li>
+                <li data-page="products" id="productsNav">
+                    <a href="#">
+                        <i class="fas fa-boxes"></i>
+                        <span>Products</span>
+                    </a>
+                </li>
+                <li data-page="reports" id="reportsNav">
+                    <a href="#">
+                        <i class="fas fa-chart-bar"></i>
+                        <span>Reports</span>
+                    </a>
+                </li>
+                <li data-page="users" id="usersNav">
+                    <a href="#">
+                        <i class="fas fa-users"></i>
+                        <span>Users</span>
+                    </a>
+                </li>
+                <li data-page="settings" id="settingsNav">
+                    <a href="#">
+                        <i class="fas fa-cog"></i>
+                        <span>Settings</span>
+                    </a>
+                </li>
+                <li data-page="audit" id="auditNav">
+                    <a href="#">
+                        <i class="fas fa-clipboard-list"></i>
+                        <span>Audit Logs</span>
+                    </a>
+                </li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main>
+            <!-- Dashboard Page -->
+            <div class="page active" id="dashboard">
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Today's Sales</div>
+                            <div class="card-icon sales">
+                                <i class="fas fa-shopping-cart"></i>
+                            </div>
+                        </div>
+                        <div class="card-value" id="todaySales">$2,458</div>
+                        <div class="card-change positive">
+                            <i class="fas fa-arrow-up"></i> 12.5% from yesterday
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Total Products</div>
+                            <div class="card-icon products">
+                                <i class="fas fa-box"></i>
+                            </div>
+                        </div>
+                        <div class="card-value" id="totalProducts">186</div>
+                        <div class="card-change positive">
+                            <i class="fas fa-arrow-up"></i> 5 new this week
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Low Stock Items</div>
+                            <div class="card-icon customers">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                        </div>
+                        <div class="card-value" id="lowStockItems">12</div>
+                        <div class="card-change negative">
+                            <i class="fas fa-arrow-up"></i> Needs attention
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Revenue</div>
+                            <div class="card-icon revenue">
+                                <i class="fas fa-dollar-sign"></i>
+                            </div>
+                        </div>
+                        <div class="card-value" id="totalRevenue">$18,562</div>
+                        <div class="card-change negative">
+                            <i class="fas fa-arrow-down"></i> 2.3% from last month
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Recent Sales</div>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Transaction ID</th>
+                                <th>Date</th>
+                                <th>Amount</th>
+                                <th>Items</th>
+                                <th>Cashier</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentSales">
+                            <!-- Recent sales will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- POS Page -->
+            <div class="page" id="pos">
+                <div class="pos-container">
+                    <div class="products-section">
+                        <div class="section-header">
+                            <div class="section-title">Products</div>
+                            <div class="search-box">
+                                <input type="text" id="searchInput" placeholder="Search products...">
+                                <button id="searchBtn"><i class="fas fa-search"></i></button>
+                            </div>
+                        </div>
+                        <div class="barcode-scanner">
+                            <input type="text" id="barcodeInput" class="barcode-input" placeholder="Scan barcode or enter manually">
+                            <button class="scan-btn" id="scanBtn"><i class="fas fa-barcode"></i> Scan</button>
+                        </div>
+                        <div class="category-tabs">
+                            <div class="category-tab active">All Products</div>
+                            <div class="category-tab">Electronics</div>
+                            <div class="category-tab">Clothing</div>
+                            <div class="category-tab">Food & Beverages</div>
+                            <div class="category-tab">Home & Garden</div>
+                        </div>
+                        <div class="products-grid" id="productsGrid">
+                            <!-- Products will be dynamically added here -->
+                        </div>
+                    </div>
+
+                    <div class="cart-section">
+                        <div class="section-header">
+                            <div class="section-title">Current Sale</div>
+                            <div class="cart-actions">
+                                <button class="clear-cart" id="clearCartBtn" style="background: none; border: none; color: var(--danger); cursor: pointer;">
+                                    <i class="fas fa-trash"></i> Clear
+                                </button>
+                            </div>
+                        </div>
+                        <div class="cart-items" id="cartItems">
+                            <!-- Cart items will be dynamically added here -->
+                        </div>
+                        <div class="discount-section">
+                            <div class="discount-input">
+                                <input type="text" id="discountInput" placeholder="Enter discount code">
+                                <button class="apply-discount" id="applyDiscountBtn">Apply</button>
+                            </div>
+                        </div>
+                        <div class="cart-summary">
+                            <div class="summary-row">
+                                <span>Subtotal</span>
+                                <span id="subtotal">$0.00</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Discount</span>
+                                <span id="discountAmount">$0.00</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Tax (8%)</span>
+                                <span id="taxAmount">$0.00</span>
+                            </div>
+                            <div class="summary-row summary-total">
+                                <span>Total</span>
+                                <span id="totalAmount">$0.00</span>
+                            </div>
+                        </div>
+                        <div class="payment-buttons">
+                            <button class="payment-btn secondary" id="printReceiptBtn">Print Receipt</button>
+                            <button class="payment-btn primary" id="processPaymentBtn">Process Payment</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Products Page -->
+            <div class="page" id="products">
+                <div class="section-header">
+                    <div class="section-title">Product Management</div>
+                    <button class="btn btn-primary" id="addProductBtn"><i class="fas fa-plus"></i> Add Product</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Image</th>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Stock</th>
+                            <th>Barcode</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsTable">
+                        <!-- Products will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Reports Page -->
+            <div class="page" id="reports">
+                <div class="section-header">
+                    <div class="section-title">Sales Reports</div>
+                    <div>
+                        <select id="reportPeriod">
+                            <option value="today">Today</option>
+                            <option value="week">This Week</option>
+                            <option value="month">This Month</option>
+                            <option value="year">This Year</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="dashboard-cards">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Total Sales</div>
+                            <div class="card-icon sales">
+                                <i class="fas fa-shopping-cart"></i>
+                            </div>
+                        </div>
+                        <div class="card-value" id="reportTotalSales">$0.00</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Transactions</div>
+                            <div class="card-icon products">
+                                <i class="fas fa-receipt"></i>
+                            </div>
+                        </div>
+                        <div class="card-value" id="reportTransactions">0</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">Average Sale</div>
+                            <div class="card-icon customers">
+                                <i class="fas fa-chart-line"></i>
+                            </div>
+                        </div>
+                        <div class="card-value" id="reportAverageSale">$0.00</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Top Products</div>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Quantity Sold</th>
+                                <th>Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topProducts">
+                            <!-- Top products will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Users Page -->
+            <div class="page" id="users">
+                <div class="section-header">
+                    <div class="section-title">User Management</div>
+                    <button class="btn btn-primary" id="addUserBtn"><i class="fas fa-plus"></i> Add User</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Full Name</th>
+                            <th>Role</th>
+                            <th>Last Login</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTable">
+                        <!-- Users will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Settings Page -->
+            <div class="page" id="settings">
+                <div class="section-header">
+                    <div class="section-title">System Settings</div>
+                </div>
+                <div class="settings-container">
+                    <div class="settings-section">
+                        <h3>General Settings</h3>
+                        <div class="settings-group">
+                            <label for="storeName">Store Name</label>
+                            <input type="text" id="storeName" value="Trackhub POS Store">
+                        </div>
+                        <div class="settings-group">
+                            <label for="storeAddress">Store Address</label>
+                            <textarea id="storeAddress">123 Main Street, City, State 12345</textarea>
+                        </div>
+                        <div class="settings-group">
+                            <label for="storePhone">Store Phone</label>
+                            <input type="text" id="storePhone" value="(555) 123-4567">
+                        </div>
+                        <div class="settings-group">
+                            <label for="currency">Currency</label>
+                            <select id="currency">
+                                <option value="USD" selected>USD ($)</option>
+                                <option value="EUR">EUR (€)</option>
+                                <option value="GBP">GBP (£)</option>
+                                <option value="CAD">CAD (C$)</option>
+                            </select>
+                        </div>
+                        <div class="settings-group">
+                            <label for="taxRate">Tax Rate (%)</label>
+                            <input type="number" id="taxRate" value="8.0" step="0.1">
+                        </div>
+                        <button class="btn btn-primary" id="saveGeneralSettings">Save General Settings</button>
+                    </div>
+
+                    <div class="settings-section">
+                        <h3>Invoice Settings</h3>
+                        <div class="settings-group">
+                            <label for="invoicePrefix">Invoice Prefix</label>
+                            <input type="text" id="invoicePrefix" value="INV-">
+                        </div>
+                        <div class="settings-group">
+                            <label for="invoiceStartingNumber">Invoice Starting Number</label>
+                            <input type="number" id="invoiceStartingNumber" value="1001">
+                        </div>
+                        <div class="settings-group">
+                            <label for="invoiceFooter">Invoice Footer Text</label>
+                            <textarea id="invoiceFooter">Thank you for your business!</textarea>
+                        </div>
+                        <div class="settings-group">
+                            <label for="showLogoOnInvoice">Show Logo on Invoice</label>
+                            <select id="showLogoOnInvoice">
+                                <option value="yes">Yes</option>
+                                <option value="no">No</option>
+                            </select>
+                        </div>
+                        <div class="settings-group">
+                            <label for="invoiceLogo">Invoice Logo</label>
+                            <div class="image-upload">
+                                <div class="image-preview" id="invoiceLogoPreview">
+                                    <i class="fas fa-store" style="font-size: 2rem; color: var(--gray);"></i>
+                                </div>
+                                <input type="file" id="invoiceLogoUpload" accept="image/*" style="display: none;">
+                                <button class="upload-btn" id="uploadInvoiceLogo">Upload Logo</button>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" id="saveInvoiceSettings">Save Invoice Settings</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Audit Logs Page -->
+            <div class="page" id="audit">
+                <div class="section-header">
+                    <div class="section-title">Audit Logs</div>
+                    <div>
+                        <select id="auditFilter">
+                            <option value="all">All Actions</option>
+                            <option value="sale">Sales</option>
+                            <option value="product">Product Changes</option>
+                            <option value="user">User Actions</option>
+                        </select>
+                    </div>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>User</th>
+                            <th>Action</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="auditLogs">
+                        <!-- Audit logs will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Payment Modal -->
+    <div class="modal" id="paymentModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Select Payment Method</h3>
+                <button class="close-modal" id="closePaymentModal">&times;</button>
+            </div>
+            <div class="payment-options">
+                <div class="payment-option" data-method="cash">
+                    <i class="fas fa-money-bill-wave"></i>
+                    <div>Cash</div>
+                </div>
+                <div class="payment-option" data-method="card">
+                    <i class="fas fa-credit-card"></i>
+                    <div>Credit Card</div>
+                </div>
+                <div class="payment-option" data-method="stripe">
+                    <i class="fab fa-stripe"></i>
+                    <div>Stripe</div>
+                </div>
+                <div class="payment-option" data-method="paypal">
+                    <i class="fab fa-paypal"></i>
+                    <div>PayPal</div>
+                </div>
+            </div>
+            <button class="payment-btn primary" id="confirmPaymentBtn" style="width: 100%; margin-top: 20px;">Confirm Payment</button>
+        </div>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div class="modal" id="receiptModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Sale Receipt</h3>
+                <button class="close-modal" id="closeReceiptModal">&times;</button>
+            </div>
+            <div class="receipt" id="receiptContent">
+                <!-- Receipt content will be dynamically added here -->
+            </div>
+            <button class="payment-btn secondary no-print" id="printReceiptFinalBtn" style="width: 100%;">
+                <i class="fas fa-print"></i> Print Receipt
+            </button>
+        </div>
+    </div>
+
+    <!-- Add/Edit Product Modal -->
+    <div class="modal" id="productModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="productModalTitle">Add Product</h3>
+                <button class="close-modal" id="closeProductModal">&times;</button>
+            </div>
+            <form id="productForm">
+                <div class="form-group">
+                    <label for="productName">Product Name</label>
+                    <input type="text" id="productName" required>
+                </div>
+                <div class="form-group">
+                    <label for="productCategory">Category</label>
+                    <select id="productCategory" required>
+                        <option value="">Select Category</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="Clothing">Clothing</option>
+                        <option value="Food & Beverages">Food & Beverages</option>
+                        <option value="Home & Garden">Home & Garden</option>
+                        <option value="Sports">Sports</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="productPrice">Price ($)</label>
+                    <input type="number" id="productPrice" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="productStock">Stock Quantity</label>
+                    <input type="number" id="productStock" required>
+                </div>
+                <div class="form-group">
+                    <label for="productBarcode">Barcode</label>
+                    <input type="text" id="productBarcode">
+                </div>
+                <div class="form-group">
+                    <label for="productImage">Product Image</label>
+                    <div class="image-upload">
+                        <div class="image-preview" id="productImagePreview">
+                            <i class="fas fa-box" style="font-size: 2rem; color: var(--gray);"></i>
+                        </div>
+                        <input type="file" id="productImageUpload" accept="image/*" style="display: none;">
+                        <button type="button" class="upload-btn" id="uploadProductImage">Upload Image</button>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-danger" id="cancelProductBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add/Edit User Modal -->
+    <div class="modal" id="userModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="userModalTitle">Add User</h3>
+                <button class="close-modal" id="closeUserModal">&times;</button>
+            </div>
+            <form id="userForm">
+                <div class="form-group">
+                    <label for="userUsername">Username</label>
+                    <input type="text" id="userUsername" required>
+                </div>
+                <div class="form-group">
+                    <label for="userFullName">Full Name</label>
+                    <input type="text" id="userFullName" required>
+                </div>
+                <div class="form-group">
+                    <label for="userRole">Role</label>
+                    <select id="userRole" required>
+                        <option value="">Select Role</option>
+                        <option value="cashier">Cashier</option>
+                        <option value="manager">Manager</option>
+                        <option value="owner">Owner</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="userPassword">Password</label>
+                    <input type="password" id="userPassword">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-danger" id="cancelUserBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Database setup with Dexie.js for offline storage
+        const db = new Dexie("POSDatabase");
+        db.version(2).stores({
+            users: "++id, username, password, fullName, role, lastLogin",
+            products: "++id, name, category, price, stock, barcode, lowStockThreshold, image",
+            sales: "++id, transactionId, date, items, subtotal, tax, discount, total, paymentMethod, cashier, synced",
+            auditLogs: "++id, timestamp, userId, action, details",
+            settings: "key, value"
+        });
+
+        // Demo data
+        const demoUsers = [
+            { id: 1, username: "karmon", password: "diamondkarmon", fullName: "Karmon", role: "owner", lastLogin: new Date() },
+            { id: 2, username: "manager", password: "password123", fullName: "Jane Smith", role: "manager", lastLogin: new Date() },
+            { id: 3, username: "cashier", password: "password123", fullName: "Bob Johnson", role: "cashier", lastLogin: new Date() }
+        ];
+
+        const demoProducts = [
+            { id: 1, name: "Laptop", category: "Electronics", price: 899.99, stock: 15, barcode: "123456789", lowStockThreshold: 5, image: null },
+            { id: 2, name: "Smartphone", category: "Electronics", price: 699.99, stock: 25, barcode: "987654321", lowStockThreshold: 5, image: null },
+            { id: 3, name: "Headphones", category: "Electronics", price: 149.99, stock: 40, barcode: "456789123", lowStockThreshold: 5, image: null },
+            { id: 4, name: "T-Shirt", category: "Clothing", price: 24.99, stock: 100, barcode: "321654987", lowStockThreshold: 10, image: null },
+            { id: 5, name: "Sneakers", category: "Clothing", price: 79.99, stock: 30, barcode: "654987321", lowStockThreshold: 5, image: null },
+            { id: 6, name: "Coffee", category: "Food & Beverages", price: 12.99, stock: 50, barcode: "789123456", lowStockThreshold: 10, image: null },
+            { id: 7, name: "Desk Lamp", category: "Home & Garden", price: 39.99, stock: 20, barcode: "147258369", lowStockThreshold: 5, image: null },
+            { id: 8, name: "Basketball", category: "Sports", price: 29.99, stock: 35, barcode: "258369147", lowStockThreshold: 5, image: null }
+        ];
+
+        // Initialize database with demo data
+        async function initializeDatabase() {
+            try {
+                const userCount = await db.users.count();
+                if (userCount === 0) {
+                    await db.users.bulkAdd(demoUsers);
+                }
+
+                const productCount = await db.products.count();
+                if (productCount === 0) {
+                    await db.products.bulkAdd(demoProducts);
+                }
+
+                // Initialize settings if not exists
+                const settingsCount = await db.settings.count();
+                if (settingsCount === 0) {
+                    await db.settings.bulkAdd([
+                        { key: 'storeName', value: 'Trackhub POS Store' },
+                        { key: 'storeAddress', value: '123 Main Street, City, State 12345' },
+                        { key: 'storePhone', value: '(555) 123-4567' },
+                        { key: 'currency', value: 'USD' },
+                        { key: 'taxRate', value: '8.0' },
+                        { key: 'invoicePrefix', value: 'INV-' },
+                        { key: 'invoiceStartingNumber', value: '1001' },
+                        { key: 'invoiceFooter', value: 'Thank you for your business!' },
+                        { key: 'showLogoOnInvoice', value: 'yes' },
+                        { key: 'invoiceLogo', value: null }
+                    ]);
+                }
+            } catch (error) {
+                console.error("Error initializing database:", error);
+            }
+        }
+
+        // Global variables
+        let currentUser = null;
+        let cart = [];
+        let currentPaymentMethod = null;
+        let discountApplied = false;
+        let discountAmount = 0;
+        let isOnline = true;
+        let currentProductImage = null;
+        let currentInvoiceLogo = null;
+
+        // DOM Elements
+        const loginScreen = document.getElementById('loginScreen');
+        const posSystem = document.getElementById('posSystem');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const loginBtn = document.getElementById('loginBtn');
+        const errorMessage = document.getElementById('errorMessage');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const userAvatar = document.getElementById('userAvatar');
+        const userName = document.getElementById('userName');
+        const userRole = document.getElementById('userRole');
+        const connectionStatus = document.getElementById('connectionStatus');
+        
+        // Navigation
+        const navLinks = document.querySelectorAll('.nav-links li');
+        const pages = document.querySelectorAll('.page');
+        
+        // POS Elements
+        const productsGrid = document.getElementById('productsGrid');
+        const cartItems = document.getElementById('cartItems');
+        const subtotalElement = document.getElementById('subtotal');
+        const taxAmountElement = document.getElementById('taxAmount');
+        const totalAmountElement = document.getElementById('totalAmount');
+        const discountAmountElement = document.getElementById('discountAmount');
+        const clearCartBtn = document.getElementById('clearCartBtn');
+        const processPaymentBtn = document.getElementById('processPaymentBtn');
+        const printReceiptBtn = document.getElementById('printReceiptBtn');
+        const paymentModal = document.getElementById('paymentModal');
+        const receiptModal = document.getElementById('receiptModal');
+        const closePaymentModal = document.getElementById('closePaymentModal');
+        const closeReceiptModal = document.getElementById('closeReceiptModal');
+        const confirmPaymentBtn = document.getElementById('confirmPaymentBtn');
+        const printReceiptFinalBtn = document.getElementById('printReceiptFinalBtn');
+        const receiptContent = document.getElementById('receiptContent');
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const barcodeInput = document.getElementById('barcodeInput');
+        const scanBtn = document.getElementById('scanBtn');
+        const discountInput = document.getElementById('discountInput');
+        const applyDiscountBtn = document.getElementById('applyDiscountBtn');
+        
+        // Product Management
+        const productsTable = document.getElementById('productsTable');
+        const addProductBtn = document.getElementById('addProductBtn');
+        const productModal = document.getElementById('productModal');
+        const closeProductModal = document.getElementById('closeProductModal');
+        const cancelProductBtn = document.getElementById('cancelProductBtn');
+        const productForm = document.getElementById('productForm');
+        const productImagePreview = document.getElementById('productImagePreview');
+        const productImageUpload = document.getElementById('productImageUpload');
+        const uploadProductImage = document.getElementById('uploadProductImage');
+        
+        // User Management
+        const usersTable = document.getElementById('usersTable');
+        const addUserBtn = document.getElementById('addUserBtn');
+        const userModal = document.getElementById('userModal');
+        const closeUserModal = document.getElementById('closeUserModal');
+        const cancelUserBtn = document.getElementById('cancelUserBtn');
+        const userForm = document.getElementById('userForm');
+        
+        // Reports
+        const reportPeriod = document.getElementById('reportPeriod');
+        const reportTotalSales = document.getElementById('reportTotalSales');
+        const reportTransactions = document.getElementById('reportTransactions');
+        const reportAverageSale = document.getElementById('reportAverageSale');
+        const topProducts = document.getElementById('topProducts');
+        
+        // Settings
+        const storeName = document.getElementById('storeName');
+        const storeAddress = document.getElementById('storeAddress');
+        const storePhone = document.getElementById('storePhone');
+        const currency = document.getElementById('currency');
+        const taxRate = document.getElementById('taxRate');
+        const saveGeneralSettings = document.getElementById('saveGeneralSettings');
+        const invoicePrefix = document.getElementById('invoicePrefix');
+        const invoiceStartingNumber = document.getElementById('invoiceStartingNumber');
+        const invoiceFooter = document.getElementById('invoiceFooter');
+        const showLogoOnInvoice = document.getElementById('showLogoOnInvoice');
+        const invoiceLogoPreview = document.getElementById('invoiceLogoPreview');
+        const invoiceLogoUpload = document.getElementById('invoiceLogoUpload');
+        const uploadInvoiceLogo = document.getElementById('uploadInvoiceLogo');
+        const saveInvoiceSettings = document.getElementById('saveInvoiceSettings');
+        
+        // Audit Logs
+        const auditLogs = document.getElementById('auditLogs');
+        const auditFilter = document.getElementById('auditFilter');
+
+        // Initialize the application
+        async function init() {
+            await initializeDatabase();
+            setupEventListeners();
+            simulateConnectionStatus();
+            loadSettings();
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Login
+            loginBtn.addEventListener('click', handleLogin);
+            passwordInput.addEventListener('keyup', function(event) {
+                if (event.key === 'Enter') {
+                    handleLogin();
+                }
+            });
+
+            // Logout
+            logoutBtn.addEventListener('click', handleLogout);
+
+            // Navigation
+            navLinks.forEach(link => {
+                link.addEventListener('click', function() {
+                    const pageId = this.getAttribute('data-page');
+                    if (pageId && hasPermission(pageId)) {
+                        switchPage(pageId);
+                    } else {
+                        showNotification("You don't have permission to access this page");
+                    }
+                });
+            });
+
+            // POS functionality
+            searchBtn.addEventListener('click', performSearch);
+            searchInput.addEventListener('keyup', function(event) {
+                if (event.key === 'Enter') {
+                    performSearch();
+                }
+            });
+
+            scanBtn.addEventListener('click', handleBarcodeScan);
+            barcodeInput.addEventListener('keyup', function(event) {
+                if (event.key === 'Enter') {
+                    handleBarcodeScan();
+                }
+            });
+
+            clearCartBtn.addEventListener('click', clearCart);
+            processPaymentBtn.addEventListener('click', openPaymentModal);
+            printReceiptBtn.addEventListener('click', printReceipt);
+
+            // Payment modal
+            closePaymentModal.addEventListener('click', closePaymentModalFunc);
+            confirmPaymentBtn.addEventListener('click', confirmPayment);
+
+            // Receipt modal
+            closeReceiptModal.addEventListener('click', closeReceiptModalFunc);
+            printReceiptFinalBtn.addEventListener('click', printFinalReceipt);
+
+            // Discount
+            applyDiscountBtn.addEventListener('click', applyDiscount);
+
+            // Product management
+            addProductBtn.addEventListener('click', openProductModal);
+            closeProductModal.addEventListener('click', closeProductModalFunc);
+            cancelProductBtn.addEventListener('click', closeProductModalFunc);
+            productForm.addEventListener('submit', saveProduct);
+            uploadProductImage.addEventListener('click', function() {
+                productImageUpload.click();
+            });
+            productImageUpload.addEventListener('change', handleProductImageUpload);
+
+            // User management
+            addUserBtn.addEventListener('click', openUserModal);
+            closeUserModal.addEventListener('click', closeUserModalFunc);
+            cancelUserBtn.addEventListener('click', closeUserModalFunc);
+            userForm.addEventListener('submit', saveUser);
+
+            // Reports
+            reportPeriod.addEventListener('change', updateReports);
+
+            // Settings
+            saveGeneralSettings.addEventListener('click', saveGeneralSettingsFunc);
+            saveInvoiceSettings.addEventListener('click', saveInvoiceSettingsFunc);
+            uploadInvoiceLogo.addEventListener('click', function() {
+                invoiceLogoUpload.click();
+            });
+            invoiceLogoUpload.addEventListener('change', handleInvoiceLogoUpload);
+
+            // Audit logs
+            auditFilter.addEventListener('change', updateAuditLogs);
+        }
+
+        // Login handler
+        async function handleLogin() {
+            const username = usernameInput.value;
+            const password = passwordInput.value;
+            
+            try {
+                const user = await db.users.where('username').equals(username).first();
+                
+                if (user && user.password === password) {
+                    currentUser = user;
+                    loginScreen.style.display = 'none';
+                    posSystem.style.display = 'grid';
+                    
+                    // Update user info in header
+                    userAvatar.textContent = user.fullName.split(' ').map(n => n[0]).join('');
+                    userName.textContent = user.fullName;
+                    userRole.textContent = user.role.charAt(0).toUpperCase() + user.role.slice(1);
+                    userRole.className = `role-badge role-${user.role}`;
+                    
+                    // Update permissions
+                    updatePermissions();
+                    
+                    // Load initial data
+                    loadProducts();
+                    updateCartDisplay();
+                    loadRecentSales();
+                    updateDashboard();
+                    
+                    // Log login action
+                    await logAudit('login', `User ${user.username} logged in`);
+                    
+                    showNotification(`Welcome back, ${user.fullName}!`);
+                } else {
+                    errorMessage.style.display = 'block';
+                }
+            } catch (error) {
+                console.error("Login error:", error);
+                errorMessage.style.display = 'block';
+            }
+        }
+
+        // Logout handler
+        function handleLogout() {
+            currentUser = null;
+            posSystem.style.display = 'none';
+            loginScreen.style.display = 'flex';
+            usernameInput.value = '';
+            passwordInput.value = '';
+            errorMessage.style.display = 'none';
+            cart = [];
+            
+            showNotification('You have been logged out');
+        }
+
+        // Permission check
+        function hasPermission(page) {
+            if (!currentUser) return false;
+            
+            const permissions = {
+                owner: ['dashboard', 'pos', 'products', 'reports', 'users', 'settings', 'audit'],
+                manager: ['dashboard', 'pos', 'products', 'reports'],
+                cashier: ['dashboard', 'pos']
+            };
+            
+            return permissions[currentUser.role].includes(page);
+        }
+
+        // Update UI based on permissions
+        function updatePermissions() {
+            navLinks.forEach(link => {
+                const pageId = link.getAttribute('data-page');
+                if (pageId && !hasPermission(pageId)) {
+                    link.classList.add('restricted');
+                } else {
+                    link.classList.remove('restricted');
+                }
+            });
+        }
+
+        // Switch between pages
+        function switchPage(pageId) {
+            // Update active nav link
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('data-page') === pageId) {
+                    link.classList.add('active');
+                }
+            });
+            
+            // Show active page
+            pages.forEach(page => {
+                page.classList.remove('active');
+                if (page.id === pageId) {
+                    page.classList.add('active');
+                    
+                    // Load page-specific data
+                    switch(pageId) {
+                        case 'products':
+                            loadProductsTable();
+                            break;
+                        case 'reports':
+                            updateReports();
+                            break;
+                        case 'users':
+                            loadUsersTable();
+                            break;
+                        case 'settings':
+                            loadSettings();
+                            break;
+                        case 'audit':
+                            updateAuditLogs();
+                            break;
+                    }
+                }
+            });
+        }
+
+        // Load products for POS
+        async function loadProducts(filteredProducts = null) {
+            try {
+                let products = filteredProducts;
+                if (!products) {
+                    products = await db.products.toArray();
+                }
+                
+                productsGrid.innerHTML = '';
+                products.forEach(product => {
+                    const productCard = document.createElement('div');
+                    productCard.className = 'product-card';
+                    
+                    // Add stock status classes
+                    if (product.stock === 0) {
+                        productCard.classList.add('out-of-stock');
+                    } else if (product.stock <= product.lowStockThreshold) {
+                        productCard.classList.add('low-stock');
+                    }
+                    
+                    productCard.innerHTML = `
+                        ${product.stock === 0 ? '<div class="stock-badge stock-out">Out of Stock</div>' : 
+                          product.stock <= product.lowStockThreshold ? '<div class="stock-badge stock-low">Low Stock</div>' : ''}
+                        <div class="product-image">
+                            ${product.image ? `<img src="${product.image}" alt="${product.name}">` : '<i class="fas fa-box"></i>'}
+                        </div>
+                        <div class="product-name">${product.name}</div>
+                        <div class="product-price">$${product.price.toFixed(2)}</div>
+                        <button class="add-to-cart" data-id="${product.id}" ${product.stock === 0 ? 'disabled' : ''}>
+                            ${product.stock === 0 ? 'Out of Stock' : 'Add to Cart'}
+                        </button>
+                    `;
+                    productsGrid.appendChild(productCard);
+                });
+
+                // Add event listeners to Add to Cart buttons
+                document.querySelectorAll('.add-to-cart').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const productId = parseInt(this.getAttribute('data-id'));
+                        addToCart(productId);
+                    });
+                });
+            } catch (error) {
+                console.error("Error loading products:", error);
+            }
+        }
+
+        // Add product to cart
+        async function addToCart(productId) {
+            try {
+                const product = await db.products.get(productId);
+                if (!product) {
+                    showNotification("Product not found");
+                    return;
+                }
+                
+                if (product.stock === 0) {
+                    showNotification("Product is out of stock");
+                    return;
+                }
+                
+                const existingItem = cart.find(item => item.id === productId);
+                
+                if (existingItem) {
+                    if (existingItem.quantity >= product.stock) {
+                        showNotification("Not enough stock available");
+                        return;
+                    }
+                    existingItem.quantity += 1;
+                } else {
+                    cart.push({
+                        id: product.id,
+                        name: product.name,
+                        price: product.price,
+                        quantity: 1,
+                        stock: product.stock
+                    });
+                }
+                
+                updateCartDisplay();
+                showNotification(`${product.name} added to cart`);
+            } catch (error) {
+                console.error("Error adding to cart:", error);
+                showNotification("Error adding product to cart");
+            }
+        }
+
+        // Remove product from cart
+        function removeFromCart(productId) {
+            const item = cart.find(item => item.id === productId);
+            cart = cart.filter(item => item.id !== productId);
+            updateCartDisplay();
+            if (item) {
+                showNotification(`${item.name} removed from cart`);
+            }
+        }
+
+        // Update cart display
+        function updateCartDisplay() {
+            cartItems.innerHTML = '';
+            
+            if (cart.length === 0) {
+                cartItems.innerHTML = '<div style="text-align: center; color: var(--gray); padding: 20px;">Cart is empty</div>';
+                subtotalElement.textContent = '$0.00';
+                taxAmountElement.textContent = '$0.00';
+                totalAmountElement.textContent = '$0.00';
+                discountAmountElement.textContent = '$0.00';
+                discountApplied = false;
+                discountAmount = 0;
+                discountInput.value = '';
+                return;
+            }
+            
+            let subtotal = 0;
+            
+            cart.forEach(item => {
+                const itemTotal = item.price * item.quantity;
+                subtotal += itemTotal;
+                
+                const cartItem = document.createElement('div');
+                cartItem.className = 'cart-item';
+                cartItem.innerHTML = `
+                    <div class="item-info">
+                        <div class="item-name">${item.name}</div>
+                        <div class="item-price">$${item.price.toFixed(2)}</div>
+                    </div>
+                    <div class="item-quantity">
+                        <div class="quantity-btn minus" data-id="${item.id}">-</div>
+                        <div class="quantity">${item.quantity}</div>
+                        <div class="quantity-btn plus" data-id="${item.id}">+</div>
+                    </div>
+                    <div class="item-total">$${itemTotal.toFixed(2)}</div>
+                    <div class="remove-item" data-id="${item.id}">
+                        <i class="fas fa-times"></i>
+                    </div>
+                `;
+                cartItems.appendChild(cartItem);
+            });
+            
+            // Add event listeners to quantity buttons and remove buttons
+            document.querySelectorAll('.quantity-btn.minus').forEach(button => {
+                button.addEventListener('click', function() {
+                    const productId = parseInt(this.getAttribute('data-id'));
+                    updateQuantity(productId, -1);
+                });
+            });
+            
+            document.querySelectorAll('.quantity-btn.plus').forEach(button => {
+                button.addEventListener('click', function() {
+                    const productId = parseInt(this.getAttribute('data-id'));
+                    updateQuantity(productId, 1);
+                });
+            });
+            
+            document.querySelectorAll('.remove-item').forEach(button => {
+                button.addEventListener('click', function() {
+                    const productId = parseInt(this.getAttribute('data-id'));
+                    removeFromCart(productId);
+                });
+            });
+            
+            // Apply discount if any
+            let discountedSubtotal = subtotal;
+            if (discountApplied) {
+                discountedSubtotal = subtotal - discountAmount;
+                if (discountedSubtotal < 0) discountedSubtotal = 0;
+            }
+            
+            const taxRate = 0.08;
+            const taxAmount = discountedSubtotal * taxRate;
+            const total = discountedSubtotal + taxAmount;
+            
+            subtotalElement.textContent = `$${subtotal.toFixed(2)}`;
+            taxAmountElement.textContent = `$${taxAmount.toFixed(2)}`;
+            totalAmountElement.textContent = `$${total.toFixed(2)}`;
+            discountAmountElement.textContent = `-$${discountAmount.toFixed(2)}`;
+        }
+
+        // Update item quantity in cart
+        async function updateQuantity(productId, change) {
+            const item = cart.find(item => item.id === productId);
+            if (item) {
+                const newQuantity = item.quantity + change;
+                
+                // Check stock availability
+                try {
+                    const product = await db.products.get(productId);
+                    if (newQuantity > product.stock) {
+                        showNotification("Not enough stock available");
+                        return;
+                    }
+                } catch (error) {
+                    console.error("Error checking stock:", error);
+                }
+                
+                if (newQuantity <= 0) {
+                    removeFromCart(productId);
+                } else {
+                    item.quantity = newQuantity;
+                    updateCartDisplay();
+                }
+            }
+        }
+
+        // Clear cart
+        function clearCart() {
+            if (cart.length === 0) {
+                showNotification('Cart is already empty');
+                return;
+            }
+            
+            if (confirm('Are you sure you want to clear the cart?')) {
+                cart = [];
+                updateCartDisplay();
+                showNotification('Cart cleared');
+            }
+        }
+
+        // Handle barcode scan
+        async function handleBarcodeScan() {
+            const barcode = barcodeInput.value.trim();
+            if (!barcode) {
+                showNotification('Please enter a barcode');
+                return;
+            }
+            
+            try {
+                const product = await db.products.where('barcode').equals(barcode).first();
+                if (product) {
+                    addToCart(product.id);
+                    barcodeInput.value = '';
+                } else {
+                    showNotification('Product not found with this barcode');
+                }
+            } catch (error) {
+                console.error("Error scanning barcode:", error);
+                showNotification('Error scanning barcode');
+            }
+        }
+
+        // Apply discount
+        function applyDiscount() {
+            const discountCode = discountInput.value.trim();
+            if (!discountCode) {
+                showNotification('Please enter a discount code');
+                return;
+            }
+            
+            // Simple discount logic - in a real app, this would check against a database
+            const discountCodes = {
+                'SAVE10': 0.1,  // 10% discount
+                'SAVE20': 0.2,  // 20% discount
+                'WELCOME': 0.15 // 15% discount
+            };
+            
+            if (discountCodes[discountCode]) {
+                const discountRate = discountCodes[discountCode];
+                let subtotal = 0;
+                cart.forEach(item => {
+                    subtotal += item.price * item.quantity;
+                });
+                
+                discountAmount = subtotal * discountRate;
+                discountApplied = true;
+                updateCartDisplay();
+                showNotification(`Discount applied: ${discountRate * 100}% off`);
+            } else {
+                showNotification('Invalid discount code');
+            }
+        }
+
+        // Open payment modal
+        function openPaymentModal() {
+            if (cart.length === 0) {
+                showNotification('Please add items to cart before processing payment.');
+                return;
+            }
+            
+            paymentModal.style.display = 'flex';
+        }
+
+        // Close payment modal
+        function closePaymentModalFunc() {
+            paymentModal.style.display = 'none';
+            currentPaymentMethod = null;
+            document.querySelectorAll('.payment-option').forEach(option => {
+                option.classList.remove('selected');
+            });
+        }
+
+        // Select payment method
+        document.querySelectorAll('.payment-option').forEach(option => {
+            option.addEventListener('click', function() {
+                document.querySelectorAll('.payment-option').forEach(opt => {
+                    opt.classList.remove('selected');
+                });
+                this.classList.add('selected');
+                currentPaymentMethod = this.getAttribute('data-method');
+            });
+        });
+
+        // Confirm payment
+        async function confirmPayment() {
+            if (!currentPaymentMethod) {
+                showNotification('Please select a payment method.');
+                return;
+            }
+            
+            try {
+                // Process the payment
+                const subtotal = calculateSubtotal();
+                const taxRate = 0.08;
+                const taxAmount = subtotal * taxRate;
+                const total = subtotal + taxAmount;
+                
+                // Update inventory
+                for (const item of cart) {
+                    const product = await db.products.get(item.id);
+                    if (product) {
+                        const newStock = product.stock - item.quantity;
+                        await db.products.update(item.id, { stock: newStock });
+                    }
+                }
+                
+                // Record sale
+                const transactionId = 'T' + Date.now();
+                const sale = {
+                    transactionId,
+                    date: new Date(),
+                    items: [...cart],
+                    subtotal,
+                    tax: taxAmount,
+                    discount: discountAmount,
+                    total,
+                    paymentMethod: currentPaymentMethod,
+                    cashier: currentUser.username,
+                    synced: isOnline
+                };
+                
+                await db.sales.add(sale);
+                
+                // Log the sale
+                await logAudit('sale', `Processed sale ${transactionId} for $${total.toFixed(2)}`);
+                
+                // Generate receipt
+                generateReceipt(sale);
+                paymentModal.style.display = 'none';
+                receiptModal.style.display = 'flex';
+                
+                // Clear cart after successful payment
+                cart = [];
+                updateCartDisplay();
+                
+                // Reset payment method
+                currentPaymentMethod = null;
+                document.querySelectorAll('.payment-option').forEach(option => {
+                    option.classList.remove('selected');
+                });
+                
+                showNotification(`Payment processed successfully! Total: $${total.toFixed(2)}`);
+                
+                // Update dashboard
+                updateDashboard();
+                loadRecentSales();
+            } catch (error) {
+                console.error("Error processing payment:", error);
+                showNotification("Error processing payment");
+            }
+        }
+
+        // Calculate subtotal
+        function calculateSubtotal() {
+            let subtotal = 0;
+            cart.forEach(item => {
+                subtotal += item.price * item.quantity;
+            });
+            
+            if (discountApplied) {
+                subtotal -= discountAmount;
+                if (subtotal < 0) subtotal = 0;
+            }
+            
+            return subtotal;
+        }
+
+        // Generate receipt
+        async function generateReceipt(sale) {
+            // Get store settings
+            const storeNameSetting = await db.settings.get('storeName');
+            const storeAddressSetting = await db.settings.get('storeAddress');
+            const storePhoneSetting = await db.settings.get('storePhone');
+            const invoiceFooterSetting = await db.settings.get('invoiceFooter');
+            const showLogoSetting = await db.settings.get('showLogoOnInvoice');
+            const invoiceLogoSetting = await db.settings.get('invoiceLogo');
+            
+            let receiptHTML = `
+                <div class="receipt-header">
+                    ${showLogoSetting && showLogoSetting.value === 'yes' && invoiceLogoSetting && invoiceLogoSetting.value ? 
+                      `<img src="${invoiceLogoSetting.value}" alt="Store Logo" style="max-width: 100px; margin-bottom: 10px;">` : ''}
+                    <h3>${storeNameSetting ? storeNameSetting.value : 'Trackhub POS Store'}</h3>
+                    <p>${storeAddressSetting ? storeAddressSetting.value : '123 Main Street, City'}</p>
+                    <p>Phone: ${storePhoneSetting ? storePhoneSetting.value : '(555) 123-4567'}</p>
+                    <p>${sale.date.toLocaleString()}</p>
+                    <p>Receipt #: ${sale.transactionId}</p>
+                </div>
+                <div class="receipt-items">
+            `;
+            
+            sale.items.forEach(item => {
+                const itemTotal = item.price * item.quantity;
+                
+                receiptHTML += `
+                    <div class="receipt-item">
+                        <div>${item.name} x${item.quantity}</div>
+                        <div>$${itemTotal.toFixed(2)}</div>
+                    </div>
+                `;
+            });
+            
+            receiptHTML += `
+                </div>
+                <div class="receipt-total">
+                    <div class="receipt-item">
+                        <div>Subtotal:</div>
+                        <div>$${sale.subtotal.toFixed(2)}</div>
+                    </div>
+            `;
+            
+            if (sale.discount > 0) {
+                receiptHTML += `
+                    <div class="receipt-item">
+                        <div>Discount:</div>
+                        <div>-$${sale.discount.toFixed(2)}</div>
+                    </div>
+                `;
+            }
+            
+            receiptHTML += `
+                    <div class="receipt-item">
+                        <div>Tax (8%):</div>
+                        <div>$${sale.tax.toFixed(2)}</div>
+                    </div>
+                    <div class="receipt-item">
+                        <div><strong>Total:</strong></div>
+                        <div><strong>$${sale.total.toFixed(2)}</strong></div>
+                    </div>
+                </div>
+                <div style="text-align: center; margin-top: 20px;">
+                    <p>Payment Method: ${sale.paymentMethod.charAt(0).toUpperCase() + sale.paymentMethod.slice(1)}</p>
+                    <p>Cashier: ${sale.cashier}</p>
+                    <p>${invoiceFooterSetting ? invoiceFooterSetting.value : 'Thank you for your purchase!'}</p>
+                </div>
+            `;
+            
+            receiptContent.innerHTML = receiptHTML;
+        }
+
+        // Close receipt modal
+        function closeReceiptModalFunc() {
+            receiptModal.style.display = 'none';
+        }
+
+        // Print final receipt
+        function printFinalReceipt() {
+            window.print();
+        }
+
+        // Print receipt without payment
+        function printReceipt() {
+            if (cart.length === 0) {
+                showNotification('No items in cart to print receipt.');
+                return;
+            }
+            
+            const subtotal = calculateSubtotal();
+            const taxRate = 0.08;
+            const taxAmount = subtotal * taxRate;
+            const total = subtotal + taxAmount;
+            
+            const tempSale = {
+                transactionId: 'T' + Date.now(),
+                date: new Date(),
+                items: [...cart],
+                subtotal,
+                tax: taxAmount,
+                discount: discountAmount,
+                total,
+                paymentMethod: 'N/A',
+                cashier: currentUser.username
+            };
+            
+            generateReceipt(tempSale);
+            receiptModal.style.display = 'flex';
+        }
+
+        // Search products
+        function performSearch() {
+            const searchTerm = searchInput.value.toLowerCase();
+            if (searchTerm === '') {
+                loadProducts();
+            } else {
+                // Filter products based on search term
+                db.products.filter(product => 
+                    product.name.toLowerCase().includes(searchTerm) ||
+                    product.category.toLowerCase().includes(searchTerm) ||
+                    product.barcode.includes(searchTerm)
+                ).toArray().then(filteredProducts => {
+                    loadProducts(filteredProducts);
+                });
+            }
+        }
+
+        // Category tabs functionality
+        document.querySelectorAll('.category-tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                document.querySelectorAll('.category-tab').forEach(t => {
+                    t.classList.remove('active');
+                });
+                this.classList.add('active');
+                
+                const category = this.textContent;
+                if (category === 'All Products') {
+                    loadProducts();
+                } else {
+                    db.products.where('category').equals(category).toArray().then(filteredProducts => {
+                        loadProducts(filteredProducts);
+                    });
+                }
+            });
+        });
+
+        // Load products table for management
+        async function loadProductsTable() {
+            try {
+                const products = await db.products.toArray();
+                productsTable.innerHTML = '';
+                
+                products.forEach(product => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>
+                            ${product.image ? 
+                                `<img src="${product.image}" alt="${product.name}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px;">` : 
+                                '<i class="fas fa-box" style="font-size: 1.5rem; color: var(--gray);"></i>'
+                            }
+                        </td>
+                        <td>${product.id}</td>
+                        <td>${product.name}</td>
+                        <td>${product.category}</td>
+                        <td>$${product.price.toFixed(2)}</td>
+                        <td>${product.stock}</td>
+                        <td>${product.barcode}</td>
+                        <td>
+                            <button class="btn btn-primary edit-product" data-id="${product.id}">Edit</button>
+                            <button class="btn btn-danger delete-product" data-id="${product.id}">Delete</button>
+                        </td>
+                    `;
+                    productsTable.appendChild(row);
+                });
+                
+                // Add event listeners to edit and delete buttons
+                document.querySelectorAll('.edit-product').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const productId = parseInt(this.getAttribute('data-id'));
+                        editProduct(productId);
+                    });
+                });
+                
+                document.querySelectorAll('.delete-product').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const productId = parseInt(this.getAttribute('data-id'));
+                        deleteProduct(productId);
+                    });
+                });
+            } catch (error) {
+                console.error("Error loading products table:", error);
+            }
+        }
+
+        // Open product modal for adding
+        function openProductModal() {
+            document.getElementById('productModalTitle').textContent = 'Add Product';
+            productForm.reset();
+            productImagePreview.innerHTML = '<i class="fas fa-box" style="font-size: 2rem; color: var(--gray);"></i>';
+            currentProductImage = null;
+            productModal.style.display = 'flex';
+        }
+
+        // Close product modal
+        function closeProductModalFunc() {
+            productModal.style.display = 'none';
+        }
+
+        // Handle product image upload
+        function handleProductImageUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    productImagePreview.innerHTML = `<img src="${e.target.result}" alt="Product Image">`;
+                    currentProductImage = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Edit product
+        async function editProduct(productId) {
+            try {
+                const product = await db.products.get(productId);
+                if (product) {
+                    document.getElementById('productModalTitle').textContent = 'Edit Product';
+                    document.getElementById('productName').value = product.name;
+                    document.getElementById('productCategory').value = product.category;
+                    document.getElementById('productPrice').value = product.price;
+                    document.getElementById('productStock').value = product.stock;
+                    document.getElementById('productBarcode').value = product.barcode;
+                    
+                    if (product.image) {
+                        productImagePreview.innerHTML = `<img src="${product.image}" alt="Product Image">`;
+                        currentProductImage = product.image;
+                    } else {
+                        productImagePreview.innerHTML = '<i class="fas fa-box" style="font-size: 2rem; color: var(--gray);"></i>';
+                        currentProductImage = null;
+                    }
+                    
+                    // Store the product ID in the form for updating
+                    productForm.setAttribute('data-edit-id', productId);
+                    productModal.style.display = 'flex';
+                }
+            } catch (error) {
+                console.error("Error editing product:", error);
+            }
+        }
+
+        // Save product (add or update)
+        async function saveProduct(event) {
+            event.preventDefault();
+            
+            const productData = {
+                name: document.getElementById('productName').value,
+                category: document.getElementById('productCategory').value,
+                price: parseFloat(document.getElementById('productPrice').value),
+                stock: parseInt(document.getElementById('productStock').value),
+                barcode: document.getElementById('productBarcode').value,
+                lowStockThreshold: 5
+            };
+            
+            // Add image if uploaded
+            if (currentProductImage) {
+                productData.image = currentProductImage;
+            }
+            
+            try {
+                const editId = productForm.getAttribute('data-edit-id');
+                if (editId) {
+                    // Update existing product
+                    await db.products.update(parseInt(editId), productData);
+                    await logAudit('product', `Updated product: ${productData.name}`);
+                    showNotification('Product updated successfully');
+                    productForm.removeAttribute('data-edit-id');
+                } else {
+                    // Add new product
+                    await db.products.add(productData);
+                    await logAudit('product', `Added new product: ${productData.name}`);
+                    showNotification('Product added successfully');
+                }
+                
+                productModal.style.display = 'none';
+                loadProductsTable();
+                
+                // Reload products in POS if on that page
+                if (document.getElementById('pos').classList.contains('active')) {
+                    loadProducts();
+                }
+            } catch (error) {
+                console.error("Error saving product:", error);
+                showNotification('Error saving product');
+            }
+        }
+
+        // Delete product
+        async function deleteProduct(productId) {
+            if (confirm('Are you sure you want to delete this product?')) {
+                try {
+                    const product = await db.products.get(productId);
+                    await db.products.delete(productId);
+                    await logAudit('product', `Deleted product: ${product.name}`);
+                    showNotification('Product deleted successfully');
+                    loadProductsTable();
+                    
+                    // Reload products in POS if on that page
+                    if (document.getElementById('pos').classList.contains('active')) {
+                        loadProducts();
+                    }
+                } catch (error) {
+                    console.error("Error deleting product:", error);
+                    showNotification('Error deleting product');
+                }
+            }
+        }
+
+        // Load users table for management
+        async function loadUsersTable() {
+            try {
+                const users = await db.users.toArray();
+                usersTable.innerHTML = '';
+                
+                users.forEach(user => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${user.username}</td>
+                        <td>${user.fullName}</td>
+                        <td><span class="role-badge role-${user.role}">${user.role.charAt(0).toUpperCase() + user.role.slice(1)}</span></td>
+                        <td>${user.lastLogin ? user.lastLogin.toLocaleString() : 'Never'}</td>
+                        <td>
+                            <button class="btn btn-primary edit-user" data-id="${user.id}">Edit</button>
+                            ${user.id !== currentUser.id ? `<button class="btn btn-danger delete-user" data-id="${user.id}">Delete</button>` : ''}
+                        </td>
+                    `;
+                    usersTable.appendChild(row);
+                });
+                
+                // Add event listeners to edit and delete buttons
+                document.querySelectorAll('.edit-user').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const userId = parseInt(this.getAttribute('data-id'));
+                        editUser(userId);
+                    });
+                });
+                
+                document.querySelectorAll('.delete-user').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const userId = parseInt(this.getAttribute('data-id'));
+                        deleteUser(userId);
+                    });
+                });
+            } catch (error) {
+                console.error("Error loading users table:", error);
+            }
+        }
+
+        // Open user modal for adding
+        function openUserModal() {
+            document.getElementById('userModalTitle').textContent = 'Add User';
+            userForm.reset();
+            userModal.style.display = 'flex';
+        }
+
+        // Close user modal
+        function closeUserModalFunc() {
+            userModal.style.display = 'none';
+        }
+
+        // Edit user
+        async function editUser(userId) {
+            try {
+                const user = await db.users.get(userId);
+                if (user) {
+                    document.getElementById('userModalTitle').textContent = 'Edit User';
+                    document.getElementById('userUsername').value = user.username;
+                    document.getElementById('userFullName').value = user.fullName;
+                    document.getElementById('userRole').value = user.role;
+                    document.getElementById('userPassword').value = '';
+                    
+                    // Store the user ID in the form for updating
+                    userForm.setAttribute('data-edit-id', userId);
+                    userModal.style.display = 'flex';
+                }
+            } catch (error) {
+                console.error("Error editing user:", error);
+            }
+        }
+
+        // Save user (add or update)
+        async function saveUser(event) {
+            event.preventDefault();
+            
+            const userData = {
+                username: document.getElementById('userUsername').value,
+                fullName: document.getElementById('userFullName').value,
+                role: document.getElementById('userRole').value,
+                lastLogin: new Date()
+            };
+            
+            // Only update password if provided
+            const password = document.getElementById('userPassword').value;
+            if (password) {
+                userData.password = password;
+            }
+            
+            try {
+                const editId = userForm.getAttribute('data-edit-id');
+                if (editId) {
+                    // Update existing user
+                    if (password) {
+                        await db.users.update(parseInt(editId), userData);
+                    } else {
+                        // Don't update password if not provided
+                        const { password, ...userDataWithoutPassword } = userData;
+                        await db.users.update(parseInt(editId), userDataWithoutPassword);
+                    }
+                    await logAudit('user', `Updated user: ${userData.username}`);
+                    showNotification('User updated successfully');
+                    userForm.removeAttribute('data-edit-id');
+                } else {
+                    // Add new user - password is required
+                    if (!password) {
+                        showNotification('Password is required for new users');
+                        return;
+                    }
+                    await db.users.add(userData);
+                    await logAudit('user', `Added new user: ${userData.username}`);
+                    showNotification('User added successfully');
+                }
+                
+                userModal.style.display = 'none';
+                loadUsersTable();
+            } catch (error) {
+                console.error("Error saving user:", error);
+                showNotification('Error saving user');
+            }
+        }
+
+        // Delete user
+        async function deleteUser(userId) {
+            if (confirm('Are you sure you want to delete this user?')) {
+                try {
+                    const user = await db.users.get(userId);
+                    await db.users.delete(userId);
+                    await logAudit('user', `Deleted user: ${user.username}`);
+                    showNotification('User deleted successfully');
+                    loadUsersTable();
+                } catch (error) {
+                    console.error("Error deleting user:", error);
+                    showNotification('Error deleting user');
+                }
+            }
+        }
+
+        // Load settings
+        async function loadSettings() {
+            try {
+                const settings = await db.settings.toArray();
+                
+                settings.forEach(setting => {
+                    switch(setting.key) {
+                        case 'storeName':
+                            storeName.value = setting.value;
+                            break;
+                        case 'storeAddress':
+                            storeAddress.value = setting.value;
+                            break;
+                        case 'storePhone':
+                            storePhone.value = setting.value;
+                            break;
+                        case 'currency':
+                            currency.value = setting.value;
+                            break;
+                        case 'taxRate':
+                            taxRate.value = setting.value;
+                            break;
+                        case 'invoicePrefix':
+                            invoicePrefix.value = setting.value;
+                            break;
+                        case 'invoiceStartingNumber':
+                            invoiceStartingNumber.value = setting.value;
+                            break;
+                        case 'invoiceFooter':
+                            invoiceFooter.value = setting.value;
+                            break;
+                        case 'showLogoOnInvoice':
+                            showLogoOnInvoice.value = setting.value;
+                            break;
+                        case 'invoiceLogo':
+                            if (setting.value) {
+                                invoiceLogoPreview.innerHTML = `<img src="${setting.value}" alt="Invoice Logo">`;
+                                currentInvoiceLogo = setting.value;
+                            }
+                            break;
+                    }
+                });
+            } catch (error) {
+                console.error("Error loading settings:", error);
+            }
+        }
+
+        // Save general settings
+        async function saveGeneralSettingsFunc() {
+            try {
+                await db.settings.update('storeName', { value: storeName.value });
+                await db.settings.update('storeAddress', { value: storeAddress.value });
+                await db.settings.update('storePhone', { value: storePhone.value });
+                await db.settings.update('currency', { value: currency.value });
+                await db.settings.update('taxRate', { value: taxRate.value });
+                
+                await logAudit('settings', 'Updated general settings');
+                showNotification('General settings saved successfully');
+            } catch (error) {
+                console.error("Error saving general settings:", error);
+                showNotification('Error saving general settings');
+            }
+        }
+
+        // Save invoice settings
+        async function saveInvoiceSettingsFunc() {
+            try {
+                await db.settings.update('invoicePrefix', { value: invoicePrefix.value });
+                await db.settings.update('invoiceStartingNumber', { value: invoiceStartingNumber.value });
+                await db.settings.update('invoiceFooter', { value: invoiceFooter.value });
+                await db.settings.update('showLogoOnInvoice', { value: showLogoOnInvoice.value });
+                
+                if (currentInvoiceLogo) {
+                    await db.settings.update('invoiceLogo', { value: currentInvoiceLogo });
+                }
+                
+                await logAudit('settings', 'Updated invoice settings');
+                showNotification('Invoice settings saved successfully');
+            } catch (error) {
+                console.error("Error saving invoice settings:", error);
+                showNotification('Error saving invoice settings');
+            }
+        }
+
+        // Handle invoice logo upload
+        function handleInvoiceLogoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    invoiceLogoPreview.innerHTML = `<img src="${e.target.result}" alt="Invoice Logo">`;
+                    currentInvoiceLogo = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Update reports
+        async function updateReports() {
+            const period = reportPeriod.value;
+            const now = new Date();
+            let startDate;
+            
+            switch(period) {
+                case 'today':
+                    startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    break;
+                case 'week':
+                    startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+                    break;
+                case 'month':
+                    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                    break;
+                case 'year':
+                    startDate = new Date(now.getFullYear(), 0, 1);
+                    break;
+            }
+            
+            try {
+                const sales = await db.sales
+                    .where('date')
+                    .aboveOrEqual(startDate)
+                    .toArray();
+                
+                let totalSales = 0;
+                let transactionCount = sales.length;
+                
+                sales.forEach(sale => {
+                    totalSales += sale.total;
+                });
+                
+                const averageSale = transactionCount > 0 ? totalSales / transactionCount : 0;
+                
+                reportTotalSales.textContent = `$${totalSales.toFixed(2)}`;
+                reportTransactions.textContent = transactionCount;
+                reportAverageSale.textContent = `$${averageSale.toFixed(2)}`;
+                
+                // Calculate top products
+                const productSales = {};
+                sales.forEach(sale => {
+                    sale.items.forEach(item => {
+                        if (!productSales[item.id]) {
+                            productSales[item.id] = {
+                                name: item.name,
+                                quantity: 0,
+                                revenue: 0
+                            };
+                        }
+                        productSales[item.id].quantity += item.quantity;
+                        productSales[item.id].revenue += item.price * item.quantity;
+                    });
+                });
+                
+                // Sort by revenue and get top 5
+                const topProductsArray = Object.values(productSales)
+                    .sort((a, b) => b.revenue - a.revenue)
+                    .slice(0, 5);
+                
+                topProducts.innerHTML = '';
+                topProductsArray.forEach(product => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${product.name}</td>
+                        <td>${product.quantity}</td>
+                        <td>$${product.revenue.toFixed(2)}</td>
+                    `;
+                    topProducts.appendChild(row);
+                });
+            } catch (error) {
+                console.error("Error updating reports:", error);
+            }
+        }
+
+        // Update audit logs
+        async function updateAuditLogs() {
+            const filter = auditFilter.value;
+            
+            try {
+                let logs;
+                if (filter === 'all') {
+                    logs = await db.auditLogs.toArray();
+                } else {
+                    logs = await db.auditLogs.where('action').equals(filter).toArray();
+                }
+                
+                // Sort by timestamp (newest first)
+                logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                
+                auditLogs.innerHTML = '';
+                logs.forEach(log => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${log.timestamp.toLocaleString()}</td>
+                        <td>${log.userId}</td>
+                        <td>${log.action}</td>
+                        <td>${log.details}</td>
+                    `;
+                    auditLogs.appendChild(row);
+                });
+            } catch (error) {
+                console.error("Error updating audit logs:", error);
+            }
+        }
+
+        // Log audit action
+        async function logAudit(action, details) {
+            try {
+                await db.auditLogs.add({
+                    timestamp: new Date(),
+                    userId: currentUser.username,
+                    action,
+                    details
+                });
+            } catch (error) {
+                console.error("Error logging audit:", error);
+            }
+        }
+
+        // Update dashboard
+        async function updateDashboard() {
+            try {
+                // Today's sales
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                
+                const todaySales = await db.sales
+                    .where('date')
+                    .aboveOrEqual(today)
+                    .toArray();
+                
+                let todayTotal = 0;
+                todaySales.forEach(sale => {
+                    todayTotal += sale.total;
+                });
+                
+                document.getElementById('todaySales').textContent = `$${todayTotal.toFixed(2)}`;
+                
+                // Total products
+                const productCount = await db.products.count();
+                document.getElementById('totalProducts').textContent = productCount;
+                
+                // Low stock items
+                const lowStockItems = await db.products
+                    .where('stock')
+                    .belowOrEqual(5)
+                    .count();
+                
+                document.getElementById('lowStockItems').textContent = lowStockItems;
+                
+                // Total revenue (this month)
+                const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+                const monthSales = await db.sales
+                    .where('date')
+                    .aboveOrEqual(monthStart)
+                    .toArray();
+                
+                let monthTotal = 0;
+                monthSales.forEach(sale => {
+                    monthTotal += sale.total;
+                });
+                
+                document.getElementById('totalRevenue').textContent = `$${monthTotal.toFixed(2)}`;
+            } catch (error) {
+                console.error("Error updating dashboard:", error);
+            }
+        }
+
+        // Load recent sales for dashboard
+        async function loadRecentSales() {
+            try {
+                const sales = await db.sales
+                    .orderBy('date')
+                    .reverse()
+                    .limit(5)
+                    .toArray();
+                
+                const recentSales = document.getElementById('recentSales');
+                recentSales.innerHTML = '';
+                
+                sales.forEach(sale => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${sale.transactionId}</td>
+                        <td>${sale.date.toLocaleString()}</td>
+                        <td>$${sale.total.toFixed(2)}</td>
+                        <td>${sale.items.length}</td>
+                        <td>${sale.cashier}</td>
+                    `;
+                    recentSales.appendChild(row);
+                });
+            } catch (error) {
+                console.error("Error loading recent sales:", error);
+            }
+        }
+
+        // Simulate connection status (for demo purposes)
+        function simulateConnectionStatus() {
+            setInterval(() => {
+                // Randomly change connection status for demo
+                if (Math.random() > 0.8) {
+                    isOnline = !isOnline;
+                    connectionStatus.textContent = isOnline ? 'Online' : 'Offline';
+                    connectionStatus.className = `connection-status ${isOnline ? '' : 'offline'}`;
+                    
+                    if (isOnline) {
+                        showNotification('Connection restored - syncing data');
+                        // In a real app, this would sync offline data
+                    } else {
+                        showNotification('Connection lost - working offline');
+                    }
+                }
+            }, 10000);
+        }
+
+        // Show notification
+        function showNotification(message) {
+            // Remove existing notification if any
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+            
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = message;
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: var(--primary);
+                color: white;
+                padding: 15px 20px;
+                border-radius: 5px;
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+                z-index: 10000;
+                font-weight: 500;
+                transition: all 0.3s ease;
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Auto remove after 3 seconds
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transform = 'translateX(100px)';
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // Initialize the app
+        init();
+    </script>
+</body>
+</html>
